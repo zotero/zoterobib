@@ -92,7 +92,7 @@ describe('Citations', () => {
 
 		const locatorSelector = await findByRole(dialog, 'combobox', { name: 'Locator Label' });
 		await user.click(locatorSelector);
-		await user.selectOptions(getByRole(locatorSelector, 'listbox'), 'Chapter');
+		await user.selectOptions(getByRole(dialog, 'listbox', { name: 'Locator Label' }), 'Chapter');
 
 		await waitFor(
 			async () => expect(

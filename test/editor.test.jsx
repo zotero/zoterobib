@@ -77,7 +77,7 @@ describe('Editor', () => {
 		expect(getByRole(dialog, 'textbox', { name: 'ISBN' })).toBeInTheDocument();
 		expect(queryByRole(dialog, 'textbox', { name: 'DOI' })).not.toBeInTheDocument();
 		await user.click(inputTypeCombo);
-		await user.selectOptions(getByRole(inputTypeCombo, 'listbox'), 'Journal Article');
+		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Journal Article');
 		await waitFor(() => expect(inputTypeCombo).toHaveTextContent('Journal Article'));
 		expect(queryByRole(dialog, 'textbox', { name: 'ISBN' })).not.toBeInTheDocument();
 		expect(getByRole(dialog, 'textbox', { name: 'DOI' })).toBeInTheDocument();
@@ -102,7 +102,7 @@ describe('Editor', () => {
 		const dialog = await screen.findByRole('dialog', { name: 'Item Editor' });
 		const inputTypeCombo = screen.getByRole('combobox', { name: 'Item Type' });
 		await user.click(inputTypeCombo);
-		await user.selectOptions(getByRole(inputTypeCombo, 'listbox'), 'Journal Article');
+		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Journal Article');
 		const publicationField = getByRole(dialog, 'textbox', { name: 'Publication' });
 		user.type(publicationField, 'Lorem Ipsum{enter}');
 		const listItem = getByRole(dialog, 'listitem', { name: 'Publication' });
@@ -110,7 +110,7 @@ describe('Editor', () => {
 		await waitFor(() => expect(queryByRole(listItem, 'progressbar')).not.toBeInTheDocument(), { timeout: 3000 });
 
 		await user.click(inputTypeCombo);
-		await user.selectOptions(getByRole(inputTypeCombo, 'listbox'), 'Radio Broadcast');
+		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Radio Broadcast');
 		await waitFor(() => expect(inputTypeCombo).toHaveTextContent('Radio Broadcast'));
 
 		await waitFor(() => expect(queryByRole(dialog, 'textbox', { name: 'Publication' })).not.toBeInTheDocument(), { timeout: 3000 });
@@ -147,7 +147,7 @@ describe('Editor', () => {
 
 		const creatorType = getByRole(author, 'combobox', { name: 'Creator Type' });
 		await user.click(creatorType);
-		user.selectOptions(getByRole(creatorType, 'listbox'), 'Editor');
+		user.selectOptions(getByRole(author, 'listbox', { name: 'Creator Type' }), 'Editor');
 
 		const firstNameInput = getByRole(author, 'textbox', { name: 'First Name' });
 		await user.type(firstNameInput, 'John');
@@ -191,7 +191,7 @@ describe('Editor', () => {
 
 		const inputTypeCombo = screen.getByRole('combobox', { name: 'Item Type' });
 		await user.click(inputTypeCombo);
-		await user.selectOptions(getByRole(inputTypeCombo, 'listbox'), 'Web Page');
+		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Web Page');
 
 		const dateField = getByRole(dialog, 'textbox', { name: 'Date' });
 		await user.type(dateField, 'today');
@@ -227,7 +227,7 @@ describe('Editor', () => {
 
 		const inputTypeCombo = screen.getByRole('combobox', { name: 'Item Type' });
 		await user.click(inputTypeCombo);
-		await user.selectOptions(getByRole(inputTypeCombo, 'listbox'), 'Web Page');
+		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Web Page');
 
 		await user.type(getByRole(dialog, 'textbox', { name: 'Title' }), 'Dated Page');
 		await user.type(getByRole(dialog, 'textbox', { name: 'Date' }), date);

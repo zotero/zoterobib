@@ -88,7 +88,7 @@ describe('Editor', () => {
 		const styleSelector = screen.getByRole('combobox', { name: "Citation Style" });
 		expect(styleSelector).toHaveTextContent(/MLA Handbook 9th edition \(in-text citations\)/);
 		await user.click(styleSelector);
-		const option = getByRole(getByRole(styleSelector, 'listbox'), 'option', { name: /Turabian/ });
+		const option = getByRole(screen.getByRole('listbox', { name: "Citation Style" }), 'option', { name: /Turabian/ });
 		await userEvent.click(option);
 		expect(screen.getByRole('combobox', { name: "Citation Style", expanded: false })).toHaveTextContent(/Turabian/);
 		bibliography = await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
@@ -115,7 +115,7 @@ describe('Editor', () => {
 		await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
 		const styleSelector = screen.getByRole('combobox', { name: "Citation Style" });
 		await user.click(styleSelector);
-		const options = getAllByRole(getByRole(styleSelector, 'listbox'), 'option');
+		const options = getAllByRole(screen.getByRole('listbox', { name: "Citation Style" }), 'option');
 		expect(options).toHaveLength(5);
 		const lastOption = options[options.length - 1];
 		expect(lastOption).toHaveTextContent(/\s*[\d,'.]+\+ other styles available…/);
@@ -150,7 +150,7 @@ describe('Editor', () => {
 		await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
 		const styleSelector = screen.getByRole('combobox', { name: "Citation Style" });
 		await user.click(styleSelector);
-		const options = getAllByRole(getByRole(styleSelector, 'listbox'), 'option');
+		const options = getAllByRole(screen.getByRole('listbox', { name: "Citation Style" }), 'option');
 		const lastOption = options[options.length - 1];
 		expect(lastOption).toHaveTextContent(/\s*[\d,'.]+\+ other styles available…/);
 		await user.click(lastOption);
@@ -187,7 +187,7 @@ describe('Editor', () => {
 		await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
 		const styleSelector = screen.getByRole('combobox', { name: "Citation Style" });
 		await user.click(styleSelector);
-		const options = getAllByRole(getByRole(styleSelector, 'listbox'), 'option');
+		const options = getAllByRole(screen.getByRole('listbox', { name: "Citation Style" }), 'option');
 		const lastOption = options[options.length - 1];
 		expect(lastOption).toHaveTextContent(/\s*[\d,'.]+\+ other styles available…/);
 		await user.click(lastOption);
@@ -220,7 +220,7 @@ describe('Editor', () => {
 
 		// Switch to APA style, but cancel the dialog
 		await user.click(styleSelector);
-		await userEvent.click(getByRole(getByRole(styleSelector, 'listbox'), 'option', { name: /APA Style 7th edition/ }));
+		await userEvent.click(getByRole(screen.getByRole('listbox', { name: "Citation Style" }), 'option', { name: /APA Style 7th edition/ }));
 		let dialog = await screen.findByRole('dialog', { name: 'Converting Titles to Sentence Case' });
 		await userEvent.click(getByRole(dialog, 'button', { name: 'Cancel' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Converting Titles to Sentence Case' })).not.toBeInTheDocument());
@@ -229,7 +229,7 @@ describe('Editor', () => {
 
 		// Switch to APA style for real
 		await user.click(styleSelector);
-		await userEvent.click(getByRole(getByRole(styleSelector, 'listbox'), 'option', { name: /APA Style 7th edition/ }));
+		await userEvent.click(getByRole(screen.getByRole('listbox', { name: "Citation Style" }), 'option', { name: /APA Style 7th edition/ }));
 		dialog = await screen.findByRole('dialog', { name: 'Converting Titles to Sentence Case' });
 		await userEvent.click(getByRole(dialog, 'button', { name: 'OK, I’ll Edit Them' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Converting Titles to Sentence Case' })).not.toBeInTheDocument());
