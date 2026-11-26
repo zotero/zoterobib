@@ -32,7 +32,7 @@ export default {
         "^.+\\.m?[jt]sx?$": "babel-jest",
     },
     transformIgnorePatterns: [
-        "/node_modules/(?!until-async|balanced-match|react-dnd|dnd-core|@react-dnd|dnd-multi-backend|rdndmb-html5-to-touch|rettime|@open-draft/deferred-promise|react-intl|intl-messageformat|@formatjs)",
+        "/node_modules/(?!until-async|balanced-match|react-dnd|dnd-core|@react-dnd|dnd-multi-backend|rdndmb-html5-to-touch|rettime|@open-draft/until|react-intl|intl-messageformat|@formatjs|msw|@msw|@mswjs|cookie)",
         "\\.pnp\\.[^\\/]+$"
     ],
 };

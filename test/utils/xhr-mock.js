@@ -1,5 +1,3 @@
-import { bypass } from 'msw'
-
 import localesGBForCiteproc from '../fixtures/locales-en-gb.xml';
 import localesUSForCiteproc from '../fixtures/locales-en-us.xml';
 import localesPLForCiteproc from '../fixtures/locales-pl-pl.xml';
@@ -8,10 +6,10 @@ const localesRegex = /locales-(en-US|en-GB|pl-PL)/;
 
 export const installUnhandledRequestHandler = (server) => {
 	server.listen({
-		onUnhandledRequest: (req) => {
+		onUnhandledFrame: ({ frame }) => {
+			const req = frame.data.request;
 			if (req.url.match(localesRegex)) {
 				// handled by XHR mock
-				bypass(req);
 				return;
 			}
 			// https://github.com/mswjs/msw/issues/946#issuecomment-1202959063
