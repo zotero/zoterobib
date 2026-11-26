@@ -240,4 +240,26 @@ describe('Editor', () => {
 		expect(citation).toHaveTextContent(`Dated Page. ${citedDate}.`);
 		expect(JSON.parse(localStorage.getItem('zotero-bib-items'))[0].date).toBe(date);
 	});
+
+	test('It shows an item the style renders nothing for as an error entry', async () => {
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'Manual Entry' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Item Editor' });
+
+		await user.click(screen.getByRole('combobox', { name: 'Item Type' }));
+		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Presentation');
+
+		// MLA renders nothing for a presentation that only has a date, and citeproc-js leaves its
+		// entry out of the bibliography without recording an error
+		await user.type(getByRole(dialog, 'textbox', { name: 'Date' }), '2020-01-02');
+		await user.click(screen.getByRole('button', { name: 'Done' }));
+
+		const bibliography = await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		await waitFor(() => expect(getAllByRole(bibliography, 'listitem', { name: 'Citation' })).toHaveLength(6));
+		const errorCitations = getAllByRole(bibliography, 'listitem', { name: 'Citation' })
+			.filter(citation => citation.classList.contains('error'));
+		expect(errorCitations).toHaveLength(1);
+		expect(errorCitations[0].querySelector('.csl-entry-container')).toHaveTextContent('Untitled');
+	});
 });

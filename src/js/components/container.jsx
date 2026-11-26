@@ -610,7 +610,7 @@ const BibWebContainer = props => {
 				state.styleHasBibliography ?
 					formatBib(bibliographyItems, bibliographyMeta) :
 					formatFallback(bibliographyItems) :
-				bibliographyItems.map(i => i.value).join('\n');
+				bibliographyItems.map(i => i.value).filter(Boolean).join('\n');
 
 			return copyData;
 		}
@@ -645,7 +645,7 @@ const BibWebContainer = props => {
 				separator = '\\\r\n';
 				preamble = `${bibStyle.tabStops.length ? '\\tx' + bibStyle.tabStops.join(' \\tx') + ' ' : ''}\\li${bibStyle.indent} \\fi${bibStyle.firstLineIndent} \\sl${bibStyle.lineSpacing} \\slmult1 \\sa${bibStyle.entrySpacing} `;
 			}
-			fileContents = `{\\rtf ${bibliographyMeta?.formatMeta?.markupPre || ''}${preamble}${bibliographyItems.map(i => i.value).join(separator)}${bibliographyMeta?.formatMeta?.markupPost || ''}}`;
+			fileContents = `{\\rtf ${bibliographyMeta?.formatMeta?.markupPre || ''}${preamble}${bibliographyItems.map(i => i.value).filter(Boolean).join(separator)}${bibliographyMeta?.formatMeta?.markupPost || ''}}`;
 		}
 
 		const fileName = `citations.${exportFormats[format].extension}`;
