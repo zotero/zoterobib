@@ -367,12 +367,13 @@ const Bibliography = props => {
 						className="bibliography read-only"
 						dangerouslySetInnerHTML={{ __html: bibliographyRendered }}
 					/>
-					{bibliography.items.map(renderedItem => (
+					{/* read-only entry ids can be out of line with the entries, so embed every item */}
+					{[...bibliography.lookup.values()].map(item => (
 						<script
 							suppressHydrationWarning={true}
-							key={renderedItem.id}
+							key={item.key}
 							type="application/vnd.zotero.data+json">
-							{JSON.stringify(bibliography.lookup[renderedItem.id])}
+							{JSON.stringify(item)}
 						</script>
 					))}
 				</Fragment>
@@ -400,7 +401,7 @@ const Bibliography = props => {
 							onSelectCitation={handleSelectCitation}
 							onToggleDropdown={handleToggleDropdown}
 							onDelayedCloseDropdown={ handleDelayedCloseDropdown }
-							rawItem={bibliography.lookup[renderedItem.id]}
+							rawItem={bibliography.lookup.get(renderedItem.id)}
 							allowReorder={(!styleHasBibliography || !isSortedStyle) && bibliography.items.length > 1}
 							isFirst={index === 0}
 							isLast={index === bibliography.items.length - 1}

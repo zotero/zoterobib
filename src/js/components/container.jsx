@@ -273,7 +273,7 @@ const BibWebContainer = props => {
 	}
 
 	const [state, dispatch] = useReducer(reducer, {
-		bibliography: { items: [], meta: null, lookup: {} },
+		bibliography: { items: [], meta: null, lookup: new Map() },
 		bibliographyNeedsRebuild: false,
 		bibliographyNeedsRefresh: false,
 		incomingStyle: { isFetching: false },
@@ -361,22 +361,27 @@ const BibWebContainer = props => {
 	const buildBibliography = useCallback(async () => {
 		dispatch({ type: BEGIN_BUILD_BIBLIOGRAPHY });
 
+		// A read-only bibliography, like copies and exports, matches what the Zotero client renders:
+		// citeproc-js output is used as-is, and empty items don't get the "Untitled" placeholder that
+		// keeps them visible while editing
 		//TODO: if citeproc.current use setStyle on CiteprocWrapper, once it supports localeOverride
 		citeproc.current = await CiteprocWrapper.new(state.xml, {
 			format: 'html',
 			formatOptions: { linkAnchors: isReadOnly },
 			localeOverride: state.localeOverride,
 			supportedLocales,
-			skipErrors: isReadOnly,
+			skipErrorChecking: isReadOnly,
 			useCiteprocJS: useLegacy.current,
 		});
 
 		const t0 = performance.now();
 		citeproc.current.includeUncited("All");
-		citeproc.current.insertReferences(ensureNoBlankItems(bib.current.itemsCSL));
+		citeproc.current.insertReferences(
+			isReadOnly ? bib.current.itemsCSL : ensureNoBlankItems(bib.current.itemsCSL)
+		);
 
 		let items, meta;
-		const lookup = bib.current.itemsRaw.reduce((acc, item) => { acc[item.key] = item; return acc }, {});
+		const lookup = new Map(bib.current.itemsRaw.map(item => [item.key, item]));
 
 
 		if(state.styleHasBibliography) {
@@ -407,11 +412,11 @@ const BibWebContainer = props => {
 		console.log(`Engine: ${useLegacy.current ? 'JS' : 'RS'}; Bibliography update took ${(t1 - t0).toFixed(2)} milliseconds.`);
 
 		if(bib.current.itemsRaw.length === 0) {
-			dispatch({ type: COMPLETE_REFRESH_BIBLIOGRAPHY, items: [], lookup: {} });
+			dispatch({ type: COMPLETE_REFRESH_BIBLIOGRAPHY, items: [], lookup: new Map() });
 			return;
 		}
 
-		const lookup = bib.current.itemsRaw.reduce((acc, item) => { acc[item.key] = item; return acc }, {});
+		const lookup = new Map(bib.current.itemsRaw.map(item => [item.key, item]));
 		let items;
 
 		if(diff.bibliography && state.styleHasBibliography) {
@@ -602,7 +607,7 @@ const BibWebContainer = props => {
 	const getCopyData = useCallback(async (format, itemsCSL) => {
 		itemsCSL = itemsCSL || bib.current.itemsCSL;
 		const { bibliographyItems, bibliographyMeta } = await getOneTimeBibliographyOrFallback(
-			itemsCSL, state.xml, state.styleHasBibliography, useLegacy.current, { format, skipErrors: true }
+			itemsCSL, state.xml, state.styleHasBibliography, useLegacy.current, { format, skipErrorChecking: true }
 		);
 
 		if(bibliographyItems) {
@@ -610,7 +615,7 @@ const BibWebContainer = props => {
 				state.styleHasBibliography ?
 					formatBib(bibliographyItems, bibliographyMeta) :
 					formatFallback(bibliographyItems) :
-				bibliographyItems.map(i => i.value).filter(Boolean).join('\n');
+				bibliographyItems.map(i => i.value).join('\n');
 
 			return copyData;
 		}
@@ -637,7 +642,7 @@ const BibWebContainer = props => {
 			}
 		} else {
 			const { bibliographyItems, bibliographyMeta } = await getOneTimeBibliographyOrFallback(
-				bib.current.itemsCSL, state.xml, state.styleHasBibliography, useLegacy.current, { format, skipErrors: true }
+				bib.current.itemsCSL, state.xml, state.styleHasBibliography, useLegacy.current, { format, skipErrorChecking: true }
 			);
 
 			if(format === 'rtf') {
@@ -645,7 +650,7 @@ const BibWebContainer = props => {
 				separator = '\\\r\n';
 				preamble = `${bibStyle.tabStops.length ? '\\tx' + bibStyle.tabStops.join(' \\tx') + ' ' : ''}\\li${bibStyle.indent} \\fi${bibStyle.firstLineIndent} \\sl${bibStyle.lineSpacing} \\slmult1 \\sa${bibStyle.entrySpacing} `;
 			}
-			fileContents = `{\\rtf ${bibliographyMeta?.formatMeta?.markupPre || ''}${preamble}${bibliographyItems.map(i => i.value).filter(Boolean).join(separator)}${bibliographyMeta?.formatMeta?.markupPost || ''}}`;
+			fileContents = `{\\rtf ${bibliographyMeta?.formatMeta?.markupPre || ''}${preamble}${bibliographyItems.map(i => i.value).join(separator)}${bibliographyMeta?.formatMeta?.markupPost || ''}}`;
 		}
 
 		const fileName = `citations.${exportFormats[format].extension}`;
@@ -712,10 +717,10 @@ const BibWebContainer = props => {
 
 		try {
 			const bibliographyHtml = await getCopyData('html',
-				getItemsCSL([state.bibliography.lookup[citationKey]])
+				getItemsCSL([state.bibliography.lookup.get(citationKey)])
 			);
 			const bibliographyPlain = await getCopyData('plain',
-				getItemsCSL([state.bibliography.lookup[citationKey]])
+				getItemsCSL([state.bibliography.lookup.get(citationKey)])
 			);
 			if(await copyWithHtml(bibliographyPlain, bibliographyHtml)) {
 				setCopySingleState({ citationKey, copied: true });
