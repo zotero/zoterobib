@@ -5,19 +5,6 @@ import ZoteroBib from './zotero-translation-client';
 import supportedLocales from '../../data/supported-locales.json';
 
 
-const ensureNoBlankItems = itemsCSL => itemsCSL.map(item => {
-	if (!('author' in item) && !('title' in item) && !('issued' in item)) {
-		// there is a risk of this item being skipped by citeproc in makeBibliography so we inject
-		// title to make sure it can be edited in bib-web
-		return {
-			...item,
-			title: 'Untitled'
-		};
-	} else {
-		return item;
-	}
-});
-
 const parseIdentifier = identifier => {
 	identifier = identifier.trim();
 
@@ -389,7 +376,6 @@ const getMetaFromSchema = (schema, locale) => {
 export {
 	calcOffset,
 	dedupMultipleChoiceItems,
-	ensureNoBlankItems,
 	enumerateObjects,
 	fetchFromPermalink,
 	fetchSchema,

@@ -266,4 +266,20 @@ describe('Citations', () => {
 		expect(citations).toHaveLength(5);
 		expect(citations[0]).toHaveTextContent("“Formate Assay in Body Fluids: Application in Methanol Poisoning,”");
 	});
+
+	test('Renders an empty item as an error entry in a style that prints its number alone', async () => {
+		localStorage.setItem('zotero-bib-citation-style', 'nature');
+		localStorage.setItem('zotero-bib-items', JSON.stringify([
+			...localStorage100Items.slice(0, 5),
+			{ key: 'EMPTYITM', version: 0, itemType: 'book', tags: [], creators: [] },
+		]));
+		renderWithProviders(<Container />);
+
+		const bibliography = await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		const citations = getAllByRole(bibliography, 'listitem', { name: 'Citation' });
+		expect(citations).toHaveLength(6);
+		const errorCitations = citations.filter(citation => citation.classList.contains('error'));
+		expect(errorCitations).toHaveLength(1);
+		expect(errorCitations[0].querySelector('.csl-entry-container').innerHTML).toBe('<i>Untitled</i>');
+	});
 });

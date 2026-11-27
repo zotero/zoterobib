@@ -262,4 +262,34 @@ describe('Editor', () => {
 		expect(errorCitations).toHaveLength(1);
 		expect(errorCitations[0].querySelector('.csl-entry-container')).toHaveTextContent('Untitled');
 	});
+
+	test('It shows an empty item as the same error entry as an item the style renders nothing for', async () => {
+		localStorage.setItem('zotero-bib-items', JSON.stringify([
+			...localStorage100Items.slice(0, 5),
+			{ key: '23456789', version: 0, itemType: 'presentation', date: '2020-01-02', tags: [], creators: [] },
+		]));
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		expect(
+			getAllByRole(
+				await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 }),
+				'listitem', { name: 'Citation' }
+			)
+		).toHaveLength(6);
+
+		await user.click(screen.getByRole('button', { name: 'Manual Entry' }));
+		await screen.findByRole('dialog', { name: 'Item Editor' });
+		await user.click(screen.getByRole('combobox', { name: 'Item Type' }));
+		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Journal Article');
+		await user.click(screen.getByRole('button', { name: 'Done' }));
+
+		const bibliography = await screen.findByRole('list', { name: 'Bibliography' });
+		await waitFor(() => expect(getAllByRole(bibliography, 'listitem', { name: 'Citation' })).toHaveLength(7));
+		const errorEntries = getAllByRole(bibliography, 'listitem', { name: 'Citation' })
+			.filter(citation => citation.classList.contains('error'))
+			.map(citation => citation.querySelector('.csl-entry-container').innerHTML);
+		expect(errorEntries).toHaveLength(2);
+		expect(errorEntries[0]).toBe(errorEntries[1]);
+		expect(errorEntries[0]).toBe('<i>Untitled</i>');
+	});
 });

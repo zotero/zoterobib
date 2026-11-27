@@ -10,7 +10,7 @@ import { CiteprocWrapper, fetchAndParseIndependentStyle, formatBib, formatFallba
 import { configureZoteroShim } from 'web-common/zotero';
 
 import {
-	calcOffset, dedupMultipleChoiceItems, ensureNoBlankItems, fetchFromPermalink, fetchSchema,
+	calcOffset, dedupMultipleChoiceItems, fetchFromPermalink, fetchSchema,
 	getMetaFromSchema, getOneTimeBibliographyOrFallback, getExpandedCitationStyles, getItemsCSL,
 	isDuplicate, isLikeUrl, parseIdentifier, processMultipleChoiceItems, processSentenceCaseAPAItems,
 	retrieveStylesData, saveToPermalink, validateItem, validateUrl } from '../utils';
@@ -362,8 +362,8 @@ const BibWebContainer = props => {
 		dispatch({ type: BEGIN_BUILD_BIBLIOGRAPHY });
 
 		// A read-only bibliography, like copies and exports, matches what the Zotero client renders:
-		// citeproc-js output is used as-is, and empty items don't get the "Untitled" placeholder that
-		// keeps them visible while editing
+		// citeproc-js output is used as-is, without the error entries the editor shows for empty items
+		// and items a style renders nothing for
 		//TODO: if citeproc.current use setStyle on CiteprocWrapper, once it supports localeOverride
 		citeproc.current = await CiteprocWrapper.new(state.xml, {
 			format: 'html',
@@ -376,9 +376,7 @@ const BibWebContainer = props => {
 
 		const t0 = performance.now();
 		citeproc.current.includeUncited("All");
-		citeproc.current.insertReferences(
-			isReadOnly ? bib.current.itemsCSL : ensureNoBlankItems(bib.current.itemsCSL)
-		);
+		citeproc.current.insertReferences(bib.current.itemsCSL);
 
 		let items, meta;
 		const lookup = new Map(bib.current.itemsRaw.map(item => [item.key, item]));
@@ -484,7 +482,7 @@ const BibWebContainer = props => {
 			initialItems: reorderedItems,
 			override: true,
 		});
-		citeproc.current.resetReferences(ensureNoBlankItems(bib.current.itemsCSL));
+		citeproc.current.resetReferences(bib.current.itemsCSL);
 		if (!state.styleHasBibliography) {
 			citeproc.current.initClusters(
 				bib.current.itemsRaw.map(item => ({ id: item.key, cites: [{ id: item.key }] }))
@@ -525,7 +523,7 @@ const BibWebContainer = props => {
 		//TODO: optimise in bib
 		const itemCSL = bib.current.itemsCSL.find(icsl => icsl.id === item.key)
 
-		citeproc.current.insertReference(ensureNoBlankItems([itemCSL])[0]);
+		citeproc.current.insertReference(itemCSL);
 		if(!state.styleHasBibliography) {
 			citeproc.current.insertCluster(({ id: itemCSL.id, cites: [ { id: itemCSL.id } ] }));
 			citeproc.current.setClusterOrder(bib.current.itemsRaw.map(item => ({ id: item.key })));
@@ -847,7 +845,7 @@ const BibWebContainer = props => {
 		bib.current.updateItem(index, updatedItem);
 		setEditorItem({ ...updatedItem });
 
-		citeproc.current.resetReferences(ensureNoBlankItems(bib.current.itemsCSL));
+		citeproc.current.resetReferences(bib.current.itemsCSL);
 		dispatch({ type: BIBLIOGRAPHY_SOURCE_CHANGED });
 
 		// if edited item is itemUnderReview, update it as well
@@ -1231,7 +1229,7 @@ const BibWebContainer = props => {
 		if(!isReadOnly && document.visibilityState === 'visible') {
 			const storageCitationStyle = localStorage.getItem('zotero-bib-citation-style');
 			bib.current.reloadItems();
-			citeproc.current.resetReferences(ensureNoBlankItems(bib.current.itemsCSL));
+			citeproc.current.resetReferences(bib.current.itemsCSL);
 			if(!storageCitationStyle || storageCitationStyle === state.selected) {
 				dispatch({ type: BIBLIOGRAPHY_SOURCE_CHANGED });
 			} else {
