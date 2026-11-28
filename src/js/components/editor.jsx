@@ -8,7 +8,7 @@ import cx from 'classnames';
 import PropTypes from 'prop-types';
 
 import { hideFields, noEditFields } from '../constants/item';
-import { reverseMap } from '../utils';
+import { isComposing, reverseMap } from '../utils';
 import ItemBox from './itembox';
 import Modal from './modal';
 
@@ -234,6 +234,18 @@ const Editor = props => {
 		onEditorClose(hasCreatedItem.current);
 	}, [onEditorClose]);
 
+	// Fields stop propagation of an Enter that commits a change, so this only sees Enter pressed in
+	// a field without uncommitted changes, or Cmd/Ctrl+Enter, which commits and closes in one go.
+	const handleKeyDown = useCallback(ev => {
+		if(ev.key !== 'Enter' || ev.repeat || ev.defaultPrevented || isComposing(ev)) {
+			return;
+		}
+		const isCommitAndClose = ev.metaKey || ev.ctrlKey;
+		if(ev.target.tagName === 'INPUT' || (isCommitAndClose && ev.target.tagName === 'TEXTAREA')) {
+			handleClose();
+		}
+	}, [handleClose]);
+
 	useEffect(() => {
 		if(activeDialog === 'EDITOR') {
 			setTimeout(() => {
@@ -256,7 +268,7 @@ const Editor = props => {
 			className={ cx('editor-container modal modal-lg')}
 			onRequestClose={ handleClose }
 		>
-			<div className="modal-content" tabIndex={ -1 }>
+			<div className="modal-content" tabIndex={ -1 } onKeyDown={ handleKeyDown }>
 			<div className="modal-header">
 				<h4 className="modal-title text-truncate">
 				{ itemTitle }

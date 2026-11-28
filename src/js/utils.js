@@ -335,6 +335,9 @@ const isDuplicate = (newItem, items = []) => {
 }
 const isLikeZoteroItem = item => item && typeof item === 'object' && 'itemType' in item;
 
+// Safari reports the Enter that confirms an IME composition with isComposing false but keyCode 229
+const isComposing = ev => !!ev.nativeEvent?.isComposing || ev.keyCode === 229;
+
 
 const fetchSchema = async (apiAuthorityPart) => (await fetch(`https://${apiAuthorityPart}/schema`)).json();
 
@@ -383,6 +386,7 @@ export {
 	getItemsCSL,
 	getMetaFromSchema,
 	getOneTimeBibliographyOrFallback,
+	isComposing,
 	isDuplicate,
 	isLikeUrl,
 	isLikeZoteroItem,

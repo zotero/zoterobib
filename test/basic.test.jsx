@@ -117,4 +117,13 @@ describe('Basic UI', () => {
 		await user.type(title, 'lorem ipsum{enter}');
 		expect(screen.getByRole('textbox', { name: "Bibliography Title" })).toHaveTextContent('lorem ipsum');
 	});
+
+	test('Escape discards bibliography title changes', async () => {
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		const title = screen.getByRole('textbox', { name: "Bibliography Title" });
+		await user.type(title, 'lorem ipsum{Escape}');
+		expect(screen.getByRole('textbox', { name: "Bibliography Title" })).toHaveTextContent('hello world');
+		expect(localStorage.getItem('zotero-bib-title')).toBe('hello world');
+	});
 });

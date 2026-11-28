@@ -135,6 +135,83 @@ describe('Editor', () => {
 		expect(firstCitation).toHaveTextContent(/Hello World/);
 	});
 
+	const openFirstCitationInEditor = async user => {
+		const bibliography = await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		const firstCitation = getAllByRole(bibliography, 'listitem')[0];
+		await user.click(firstCitation);
+		const dialog = await screen.findByRole('dialog', { name: 'Item Editor' });
+		return { dialog, firstCitation };
+	};
+
+	const queryEditor = () => screen.queryByRole('dialog', { name: 'Item Editor' });
+
+	test.each(['Title', 'Last Name', 'Extra'])('Escape in an edited "%s" field reverts it, a second Escape closes the editor', async fieldName => {
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		const { dialog } = await openFirstCitationInEditor(user);
+		const field = getAllByRole(dialog, 'textbox', { name: fieldName })[0];
+		const originalValue = field.value;
+
+		await user.click(field);
+		await user.type(field, 'Reverted');
+		await user.keyboard('{Escape}');
+		expect(queryEditor()).toBeInTheDocument();
+		expect(field).toHaveValue(originalValue);
+		expect(field).toHaveFocus();
+
+		await user.keyboard('{Escape}');
+		await waitFor(() => expect(queryEditor()).not.toBeInTheDocument());
+		expect(localStorage.getItem('zotero-bib-items')).not.toMatch(/Reverted/);
+	});
+
+	test('Enter in an edited field commits it, a second Enter closes the editor', async () => {
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		const { dialog, firstCitation } = await openFirstCitationInEditor(user);
+		const titleField = getByRole(dialog, 'textbox', { name: 'Title' });
+
+		await user.type(titleField, '{backspace}hello world{enter}', { initialSelectionStart: 0, initialSelectionEnd: titleField.value.length });
+		expect(queryEditor()).toBeInTheDocument();
+		expect(titleField).toHaveValue('hello world');
+
+		await user.keyboard('{enter}');
+		await waitFor(() => expect(queryEditor()).not.toBeInTheDocument());
+		await waitFor(() => expect(firstCitation).toHaveTextContent(/Hello World/));
+		expect(localStorage.getItem('zotero-bib-items')).toMatch(/hello world/);
+	});
+
+	test.each(['Title', 'Extra'])('Ctrl+Enter in an edited "%s" field commits it and closes the editor', async fieldName => {
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		const { dialog } = await openFirstCitationInEditor(user);
+		const field = getByRole(dialog, 'textbox', { name: fieldName });
+
+		await user.click(field);
+		await user.type(field, 'Committed');
+		await user.keyboard('{Control>}{Enter}{/Control}');
+		await waitFor(() => expect(queryEditor()).not.toBeInTheDocument());
+		await waitFor(() => expect(localStorage.getItem('zotero-bib-items')).toMatch(/Committed/));
+	});
+
+	test('Enter and Escape in a dropdown act on the dropdown before the editor', async () => {
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		await openFirstCitationInEditor(user);
+		const itemTypeCombo = screen.getByRole('combobox', { name: 'Item Type' });
+
+		itemTypeCombo.focus();
+		await user.keyboard('{enter}');
+		expect(screen.getByRole('listbox', { name: 'Item Type' })).toBeInTheDocument();
+		expect(queryEditor()).toBeInTheDocument();
+
+		await user.keyboard('{Escape}');
+		expect(screen.queryByRole('listbox', { name: 'Item Type' })).not.toBeInTheDocument();
+		expect(queryEditor()).toBeInTheDocument();
+
+		await user.keyboard('{Escape}');
+		await waitFor(() => expect(queryEditor()).not.toBeInTheDocument());
+	});
+
 	test('It adds a new creator', async () => {
 		renderWithProviders(<Container />);
 		const user = userEvent.setup();

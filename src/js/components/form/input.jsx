@@ -5,6 +5,7 @@ import { noop, pick } from 'web-common/utils';
 import { usePrevious } from 'web-common/hooks';
 import { Spinner } from 'web-common/components';
 
+import { isComposing } from '../../utils';
 
 const NATIVE_INPUT_PROPS = ['autoFocus', 'form', 'id', 'inputMode', 'max', 'maxLength',
 'min', 'minLength', 'name', 'placeholder', 'type', 'spellCheck', 'step', 'tabIndex'];
@@ -14,6 +15,7 @@ const Input = memo(forwardRef((props, ref) => {
 	isRequired, onBlur = noop, onCancel = noop, onCommit = noop, onChange = noop, onFocus = noop,
 	onKeyDown = noop, selectOnFocus, validationError, value: initialValue, ...rest } = props;
 	const [value, setValue] = useState(initialValue || '');
+	const committedValue = useRef(initialValue || '');
 	const input = useRef(null);
 	const prevInitialValue = usePrevious(initialValue);
 	const prevValidationError = usePrevious(validationError);
@@ -45,6 +47,12 @@ const Input = memo(forwardRef((props, ref) => {
 		onChange(ev.currentTarget.value);
 	}, [onChange]);
 
+	const commit = useCallback(ev => {
+		const isChanged = value !== committedValue.current;
+		committedValue.current = value;
+		onCommit(value, isChanged, ev);
+	}, [onCommit, value]);
+
 	const handleBlur = useCallback(ev => {
 		if(ev.relatedTarget && ev.relatedTarget?.dataset?.suggestion) {
 			return;
@@ -52,14 +60,14 @@ const Input = memo(forwardRef((props, ref) => {
 		if (hasBeenCancelled.current || hasBeenCommitted.current) {
 			return;
 		}
-		const shouldCancel = onBlur(event);
+		const shouldCancel = onBlur(ev);
 		if(shouldCancel) {
-			onCancel(value !== initialValue, ev);
+			onCancel(value !== committedValue.current, ev);
 			input.current.blur();
 		} else {
-			onCommit(value, value !== initialValue, ev);
+			commit(ev);
 		}
-	}, [initialValue, onBlur, onCancel, onCommit, value]);
+	}, [commit, onBlur, onCancel, value]);
 
 	const handleFocus = useCallback(ev => {
 		if(selectOnFocus) {
@@ -68,22 +76,36 @@ const Input = memo(forwardRef((props, ref) => {
 		onFocus(ev);
 	}, [onFocus, selectOnFocus]);
 
+	// While there are uncommitted changes, Escape and Enter only revert or commit them and stop
+	// propagation, so that a container (e.g. a modal) acts on the key only once the field is clean
 	const handleKeyDown = useCallback(ev => {
-		switch (event.key) {
+		const isDirty = value !== committedValue.current;
+		switch (isComposing(ev) ? null : ev.key) {
 			case 'Escape':
-				onCancel(ev, value !== initialValue, ev);
-				input.current.blur();
+				hasBeenCancelled.current = true;
+				if(isDirty) {
+					setValue(committedValue.current);
+					onCancel(true, ev);
+					ev.stopPropagation();
+				} else {
+					onCancel(false, ev);
+					input.current.blur();
+				}
 			break;
 			case 'Enter':
-				onCommit(value, value !== initialValue, ev);
+				if(isDirty && !ev.metaKey && !ev.ctrlKey) {
+					ev.stopPropagation();
+				}
+				commit(ev);
 			break;
 		}
 		onKeyDown(ev);
-	}, [initialValue, onCancel, onCommit, onKeyDown, value])
+	}, [commit, onCancel, onKeyDown, value])
 
 	useEffect(() => {
 		if(initialValue !== prevInitialValue) {
 			setValue(initialValue);
+			committedValue.current = initialValue;
 		}
 	}, [initialValue, prevInitialValue]);
 
