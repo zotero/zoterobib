@@ -244,7 +244,6 @@ const BibWebContainer = props => {
 	const revertCitationStyle = useRef(null);
 	const lastDeletedItem = useRef(null);
 	const duplicate = useRef(null);
-	const initialCitationsCount = useRef(null);
 	const copySingleTimeout = useRef(null);
 	const [isDataReady, setIsDataReady] = useState(false);
 	const [activeDialog, setActiveDialog] = useState(null);
@@ -260,7 +259,6 @@ const BibWebContainer = props => {
 	if(bib.current === null) {
 		bib.current = new ZoteroBib(config);
 		bib.current.reloadItems();
-		initialCitationsCount.current = bib.current.items.length;
 	}
 
 	// isHydrated is true during hydration render. It is used throughout app to pretend we're ready
@@ -341,7 +339,8 @@ const BibWebContainer = props => {
 	]);
 	citationStyles.sort((a, b) => a.title.toUpperCase().localeCompare(b.title.toUpperCase()));
 
-	const localCitationsCount = remoteId ? initialCitationsCount.current : bib.current.items.length;
+	const localCitationsCount = remoteId ? null : bib.current.items.length;
+	const getStoredCitationsCount = useCallback(() => new ZoteroBib(config).items.length, [config]);
 
 	const bibliographyRendered = useMemo(() => {
 		return (state.styleHasBibliography && state.bibliography.meta) ?
@@ -1434,6 +1433,7 @@ const BibWebContainer = props => {
 		itemToConfirm = { itemToConfirm }
 		itemUnderReview = { itemUnderReview }
 		localCitationsCount = { localCitationsCount }
+		getStoredCitationsCount = { getStoredCitationsCount }
 		messages={ state.messages }
 		meta = { state.meta }
 		moreItemsLink = { moreItemsLink }

@@ -92,6 +92,26 @@ describe('Remote Data', () => {
 		expect(history.replaceState).toHaveBeenCalledWith(null, null, '/');
 	});
 
+	test('Asks to confirm replacing items added in another tab after the remote bibliography was opened', async () => {
+		localStorage.setItem('zotero-bib-items', JSON.stringify([]));
+		jest.spyOn(history, 'replaceState');
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		await screen.findByRole('progressbar');
+		await waitFor(() => {
+			expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+		}, { timeout: 3000 });
+
+		const itemsAddedInAnotherTab = localStorage100Items.slice(0, 1);
+		localStorage.setItem('zotero-bib-items', JSON.stringify(itemsAddedInAnotherTab));
+		await user.click(screen.getByRole('button', { name: 'Edit Bibliography' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Clear existing bibliography?' });
+		expect(dialog).toHaveTextContent(/There is an existing bibliography with 1 entry in the editor\./);
+		await user.click(getByRole(dialog, 'button', { name: 'Cancel' }));
+		expect(history.replaceState).not.toHaveBeenCalled();
+		expect(JSON.parse(localStorage.getItem('zotero-bib-items'))).toEqual(itemsAddedInAnotherTab);
+	});
+
 	test('Looks up the style name for renamed styles', async () => {
 		jest.spyOn(history, 'replaceState');
 		let hasFetchedRenamedStyle = false;

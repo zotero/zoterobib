@@ -15,10 +15,10 @@ import StyleSelector from './style-selector';
 import ExportTools from './export-tools';
 
 const BibliographySection = props => {
-	const { isPrintMode, isReadOnly, isReady, isHydrated, localCitationsCount, onOverride,
-	onCancelPrintMode, onTitleChanged, title } = props;
+	const { getStoredCitationsCount, isPrintMode, isReadOnly, isReady, isHydrated, localCitationsCount,
+	onOverride, onCancelPrintMode, onTitleChanged, title } = props;
 	const shouldOverrideWhenReady = useRef(false);
-	const [isConfirmingOverride, setIsConfirmingOverride] = useState(false);
+	const [overrideConfirmationCount, setOverrideConfirmationCount] = useState(null);
 	const [isEditingTitle, setIsEditingTitle] = useState(false);
 	const wasReady = usePrevious(isReady);
 	const intl = useIntl();
@@ -51,16 +51,17 @@ const BibliographySection = props => {
 		if(isPrintMode) {
 			onCancelPrintMode();
 		} else {
-			if(localCitationsCount > 0) {
-				setIsConfirmingOverride(true);
+			const count = getStoredCitationsCount();
+			if(count > 0) {
+				setOverrideConfirmationCount(count);
 			} else {
 				handleOverride();
 			}
 		}
-	}, [isPrintMode, handleOverride, localCitationsCount, onCancelPrintMode]);
+	}, [isPrintMode, handleOverride, getStoredCitationsCount, onCancelPrintMode]);
 
 	const handleCancel = useCallback(() => {
-		setIsConfirmingOverride(false);
+		setOverrideConfirmationCount(null);
 	}, []);
 
 	useEffect(() => {
@@ -164,7 +165,7 @@ const BibliographySection = props => {
 							)
 						}
 						<Confirmation
-							isOpen={ isReadOnly && isConfirmingOverride }
+							isOpen={ isReadOnly && overrideConfirmationCount !== null }
 							onConfirm={ handleOverride }
 							onCancel={ handleCancel }
 							title={intl.formatMessage({ id: 'zbib.confirmOverride.title', defaultMessage: 'Clear existing bibliography?' })}
@@ -177,7 +178,7 @@ const BibliographySection = props => {
 											one {# entry}
 											other {# entries}
 											} in the editor. If you continue, the existing bibliography will be replaced with this one."
-										values={ { localCitationsCount } }
+										values={ { localCitationsCount: overrideConfirmationCount } }
 									/>
 								</p>
 						</Confirmation>
@@ -199,6 +200,7 @@ const BibliographySection = props => {
 
 BibliographySection.propTypes = {
     bibliography: PropTypes.object,
+    getStoredCitationsCount: PropTypes.func.isRequired,
     hydrateItemsCount: PropTypes.number,
     isHydrated: PropTypes.bool,
     isPrintMode: PropTypes.bool,
