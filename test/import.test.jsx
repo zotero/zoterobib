@@ -89,6 +89,7 @@ describe('Import', () => {
 	afterEach(() => {
 		server.resetHandlers();
 		localStorage.removeItem('zotero-bib-citation-style');
+		localStorage.removeItem('zotero-bib-extra-citation-styles');
 	});
 
 	afterAll(() => {
@@ -117,7 +118,7 @@ describe('Import', () => {
 	test('Switches citation style when adding new citation via /import endpoint', async () => {
 		window.jsdom.reconfigure({ url: 'http://localhost/import?q=1234&style=nature' });
 		const user = userEvent.setup();
-		renderWithProviders(<Container />);
+		const { unmount } = renderWithProviders(<Container />);
 
 		const modal = await screen.findByRole('dialog', { name: 'Add this citation to your bibliography?' }, { timeout: 3000 });
 		expect(getByRole(modal, 'tablist', { name: 'Citation Style' })).toBeInTheDocument();
@@ -139,6 +140,17 @@ describe('Import', () => {
 		const bibliography = screen.getByRole("list", { name: "Bibliography" });
 		expect(getAllByRole(bibliography, 'listitem')).toHaveLength(6);
 		expect(localStorage.getItem('zotero-bib-citation-style')).toBe('nature');
+		expect(JSON.parse(localStorage.getItem('zotero-bib-extra-citation-styles'))).toEqual([
+			expect.objectContaining({ name: 'nature', title: 'Nature' })
+		]);
+
+		// reload, the installed style remains in the selector
+		unmount();
+		window.jsdom.reconfigure({ url: 'http://localhost/' });
+		renderWithProviders(<Container />);
+		await waitFor(() => expect(screen.getByRole(
+			'combobox', { name: "Citation Style", expanded: false }
+		)).toHaveTextContent(/Nature/));
 	});
 
 	test('Installs citation style, even if provided as alias, when adding new citation via /import endpoint', async () => {

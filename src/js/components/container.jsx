@@ -104,6 +104,16 @@ const configureZoteroSchema = async (dispatch, intl, apiAuthorityPart) => {
 
 const confirmStyle = dispatch => dispatch({ type: CONFIRM_CURRENT_STYLE });
 
+const storeExtraCitationStyles = citationStyles => localStorage.setItem(
+	'zotero-bib-extra-citation-styles',
+	JSON.stringify(citationStyles.filter(cs => !cs.isCore))
+);
+
+const getStoredCitationStyles = () => [
+	...coreCitationStyles.map(cs => ({ ...cs, isDependent: 0, parent: null, isCore: true })),
+	...(JSON.parse(localStorage.getItem('zotero-bib-extra-citation-styles')) || [])
+];
+
 const reducer = (state, action) => {
 	switch(action.type) {
 		case REQUEST_FETCH_INCOMING_STYLE:
@@ -332,12 +342,7 @@ const BibWebContainer = props => {
 	const isReady = isStyleReady && state.isCiteprocReady && isDataReady &&
 		isQueryHandled && state.isSchemaReady && !state.bibliographyNeedsRebuild;
 
-	const [citationStyles, setCitationStyles] = useState([
-		...coreCitationStyles.map(cs => ({
-			...cs, isDependent: 0, parent: null, isCore: true })
-		),
-		...(JSON.parse(localStorage.getItem('zotero-bib-extra-citation-styles')) || [])
-	]);
+	const [citationStyles, setCitationStyles] = useState(getStoredCitationStyles);
 	citationStyles.sort((a, b) => a.title.toUpperCase().localeCompare(b.title.toUpperCase()));
 
 	const localCitationsCount = remoteId ? null : bib.current.items.length;
@@ -561,8 +566,12 @@ const BibWebContainer = props => {
 	const installCitationStyle = useCallback(async styleName => {
 		const stylesData = await retrieveStylesData(config.stylesURL);
 		const newStyleMeta = stylesData.find(sd => sd.name === styleName);
-		setCitationStyles(getExpandedCitationStyles(citationStyles, newStyleMeta));
-	}, [citationStyles, config.stylesURL]);
+		const newCitationStyles = getExpandedCitationStyles(citationStyles, newStyleMeta);
+		setCitationStyles(newCitationStyles);
+		if(!isReadOnly) {
+			storeExtraCitationStyles(newCitationStyles);
+		}
+	}, [citationStyles, config.stylesURL, isReadOnly]);
 
 	const handleError = useCallback((errorMessage, errorData) => {
 		const message = {
@@ -930,7 +939,7 @@ const BibWebContainer = props => {
 		});
 
 		localStorage.setItem('zotero-bib-citation-style', state.selected);
-		localStorage.setItem('zotero-bib-extra-citation-styles', JSON.stringify(citationStyles.filter(cs => !cs.isCore)));
+		storeExtraCitationStyles(citationStyles);
 		localStorage.setItem('zotero-bib-title', title);
 
 		isHydrated.current = false;
@@ -1019,10 +1028,7 @@ const BibWebContainer = props => {
 	const handleStyleInstallerDelete = useCallback(deleteStyleName => {
 		const newCitationStyles = citationStyles.filter(cs => cs.name !== deleteStyleName);
 		setCitationStyles(newCitationStyles);
-		localStorage.setItem(
-			'zotero-bib-extra-citation-styles',
-			JSON.stringify(newCitationStyles.filter(cs => !cs.isCore))
-		);
+		storeExtraCitationStyles(newCitationStyles);
 	}, [citationStyles]);
 
 	const handleStyleInstallerSelect = useCallback((newStyleMeta) => {
@@ -1030,10 +1036,7 @@ const BibWebContainer = props => {
 		setCitationStyles(newCitationStyles);
 
 		fetchAndSelectStyle(dispatch, newStyleMeta.name);
-		localStorage.setItem(
-			'zotero-bib-extra-citation-styles',
-			JSON.stringify(newCitationStyles.filter(cs => !cs.isCore))
-		);
+		storeExtraCitationStyles(newCitationStyles);
 		localStorage.setItem('zotero-bib-citation-style', newStyleMeta.name);
 	}, [citationStyles]);
 
@@ -1233,6 +1236,7 @@ const BibWebContainer = props => {
 	const handleVisibilityChange = useCallback(() => {
 		if(!isReadOnly && document.visibilityState === 'visible') {
 			const storageCitationStyle = localStorage.getItem('zotero-bib-citation-style');
+			setCitationStyles(getStoredCitationStyles());
 			bib.current.reloadItems();
 			citeproc.current.resetReferences(bib.current.itemsCSL);
 			if(!storageCitationStyle || storageCitationStyle === state.selected) {

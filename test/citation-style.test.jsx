@@ -135,6 +135,32 @@ describe('Editor', () => {
 		expect(getAllByRole(bibliography, 'listitem')[0]).toHaveTextContent(/1\.Makar,/);
 	});
 
+	test('Picks up a style installed and selected in another tab', async () => {
+		server.use(
+			http.get('https://www.zotero.org/styles/nature', () => {
+				return HttpResponse.text(natureStyle, {
+					headers: { 'Content-Type': 'application/vnd.citationstyles.style+xml' },
+				});
+			}),
+		);
+		renderWithProviders(<Container />);
+		await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		const styleSelector = screen.getByRole('combobox', { name: "Citation Style" });
+		expect(styleSelector).toHaveTextContent(/MLA Handbook 9th edition \(in-text citations\)/);
+
+		localStorage.setItem(
+			'zotero-bib-extra-citation-styles',
+			JSON.stringify([{ "name": "nature", "title": "Nature", "isDependent": 0, "isCore": false }])
+		);
+		localStorage.setItem('zotero-bib-citation-style', 'nature');
+		document.dispatchEvent(new Event('visibilitychange'));
+
+		await waitFor(() => expect(styleSelector).toHaveTextContent(/Nature/));
+		await waitFor(() => expect(
+			getAllByRole(screen.getByRole('list', { name: 'Bibliography' }), 'listitem')[0]
+		).toHaveTextContent(/1\.Makar,/));
+	});
+
 	test('Supports removing style, if not in use', async () => {
 		server.use(
 			http.get('https://www.zotero.org/styles-files/styles.json', () => {
