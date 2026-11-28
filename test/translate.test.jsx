@@ -238,6 +238,28 @@ describe('Translate', () => {
 		expect(hasTranslated).toBe(true);
 	});
 
+	test('Searches for a title containing a literal percent sign', async () => {
+		let hasTranslated = false;
+		server.use(
+			http.post('http://localhost/search', async ({ request }) => {
+				expect(await request.text()).toBe('100% Doggos');
+				hasTranslated = true;
+				return HttpResponse.json(responseTranslateSearch, { status: 300 });
+			})
+		);
+
+		renderWithProviders(<Container />);
+		const input = await screen.findByRole(
+			'searchbox', { name: 'Enter a URL, ISBN, DOI, PMID, arXiv ID, or title' }
+		);
+		const user = userEvent.setup();
+		await user.type(input, '100% Doggos{enter}');
+
+		const dialog = await screen.findByRole('dialog', { name: 'Please select a citation from the list' });
+		expect(getAllByRole(getByRole(dialog, 'list', { name: 'Results' }), 'listitem')).toHaveLength(3);
+		expect(hasTranslated).toBe(true);
+	});
+
 	test('Supports picking from multiple results', async () => {
 		let hasTranslated = false;
 		server.use(

@@ -5,6 +5,14 @@ import ZoteroBib from './zotero-translation-client';
 import supportedLocales from '../../data/supported-locales.json';
 
 
+const safeDecodeURIComponent = str => {
+	try {
+		return decodeURIComponent(str);
+	} catch {
+		return str;
+	}
+};
+
 const parseIdentifier = identifier => {
 	identifier = identifier.trim();
 
@@ -12,7 +20,7 @@ const parseIdentifier = identifier => {
 	//
 	// translation-server does this more broadly after trying the URL, but for a doi.org URL we
 	// might as well just use the DOI rather than trying the page first
-	const matches = decodeURIComponent(identifier).match(/^https?:\/\/doi.org\/(10(?:\.[0-9]{4,})?\/[^\s]*[^\s.,])$/);
+	const matches = safeDecodeURIComponent(identifier).match(/^https?:\/\/doi.org\/(10(?:\.[0-9]{4,})?\/[^\s]*[^\s.,])$/);
 	if (matches) {
 		return matches[1];
 	}
