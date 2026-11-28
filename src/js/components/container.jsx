@@ -1015,7 +1015,7 @@ const BibWebContainer = props => {
 		const target = document.querySelector('.zbib-illustration');
 		const isScrolledToIllustration = window.pageYOffset > target.offsetTop;
 		if(isScrolledToIllustration) {
-			dispatch({ type: CLEAR_MESSAGE, kind: 'WELCOME_MESSAGE '});
+			dispatch({ type: CLEAR_MESSAGE, kind: 'WELCOME_MESSAGE'});
 		}
 	}, [state.messages]);
 
