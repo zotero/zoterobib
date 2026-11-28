@@ -11,6 +11,7 @@ import { installMockedXHR, uninstallMockedXHR, installUnhandledRequestHandler } 
 import Container from '../src/js/components/container';
 import { renderWithProviders } from './utils/render';
 import modernLanguageAssociationStyle from './fixtures/modern-language-association.xml';
+import modernLanguageAssociationPolishStyle from './fixtures/modern-language-association-polish.xml';
 import chicagoNotesStyle from './fixtures/chicago-notes.xml';
 import schema from './fixtures/schema.json';
 import localStorage100Items from './fixtures/local-storage-100-items.json';
@@ -115,6 +116,35 @@ describe('Citations', () => {
 		await waitFor(
 			() => expect(screen.queryByRole('menu', { name: 'Export Options' })).not.toBeInTheDocument()
 		);
+	});
+
+	test('Copies and downloads bibliography in the locale of a dependent style', async () => {
+		server.use(
+			http.get('https://www.zotero.org/styles/modern-language-association-polish', () => {
+				return HttpResponse.text(modernLanguageAssociationPolishStyle, {
+					headers: { 'Content-Type': 'application/vnd.citationstyles.style+xml' },
+				});
+			}),
+		);
+		localStorage.setItem('zotero-bib-citation-style', 'modern-language-association-polish');
+		copy.mockReturnValue(true);
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+
+		const bibliography = await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		expect(bibliography).toHaveTextContent('Bose, K. S., i R. H. Sarma.');
+
+		await user.click(await screen.findByRole('button', { name: 'Copy to Clipboard' }));
+		expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+		expect(copy.mock.calls[0][0]).toEqual(expect.stringContaining('Bose, K. S., i R. H. Sarma.'));
+
+		await user.click(await screen.findByRole('button', { name: 'Export Options' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Download RTF (all word processors)' }));
+		await waitFor(
+			() => expect(fileSaver.saveAs.mock.calls.length).toBe(1)
+		);
+		const text = await getFileAsText(fileSaver.saveAs.mock.calls[0][0]);
+		expect(text).toEqual(expect.stringContaining('Bose, K. S., i R. H. Sarma.'));
 	});
 
 	test('Supports copying bibliography as HTML', async () => {

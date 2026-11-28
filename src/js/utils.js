@@ -103,12 +103,14 @@ const saveToPermalink = async (url, data) => {
 	return key;
 };
 
-const getOneTimeBibliographyOrFallback = async (itemsCSL, citationStyleXml, styleHasBibliography, useLegacy, opts = {}) => {
+// For a dependent style, `xml` is the parent's, so its own locale must come as `localeOverride`
+const getOneTimeBibliographyOrFallback = async (itemsCSL, { xml, styleHasBibliography, localeOverride = null }, useLegacy, opts = {}) => {
 	var bibliographyItems, bibliographyMeta = null;
 
-	const citeproc = await CiteprocWrapper.new(citationStyleXml, {
+	const citeproc = await CiteprocWrapper.new(xml, {
 		format: 'html',
 		formatOptions: { linkAnchors: false },
+		localeOverride,
 		supportedLocales,
 		useCiteprocJS: useLegacy,
 		...opts

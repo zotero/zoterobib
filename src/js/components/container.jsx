@@ -129,6 +129,7 @@ const reducer = (state, action) => {
 					isFetching: false,
 					xml: action.parentStyleXml ?? action.styleXml,
 					isDependent: !!action.styleProps.parentStyleName,
+					localeOverride: action.styleProps.parentStyleName ? action.styleProps.defaultLocale : null,
 					...pick(
 						action.styleProps,
 						['styleHasBibliography', 'isNumericStyle', 'isNoteStyle', 'isSortedStyle', 'isUppercaseSubtitlesStyle', 'isSentenceCaseStyle', 'title', 'titleShort', 'id']
@@ -341,6 +342,12 @@ const BibWebContainer = props => {
 
 	const localCitationsCount = remoteId ? null : bib.current.items.length;
 	const getStoredCitationsCount = useCallback(() => new ZoteroBib(config).items.length, [config]);
+
+	const currentStyle = useMemo(() => ({
+		xml: state.xml,
+		styleHasBibliography: state.styleHasBibliography,
+		localeOverride: state.localeOverride,
+	}), [state.xml, state.styleHasBibliography, state.localeOverride]);
 
 	const bibliographyRendered = useMemo(() => {
 		return (state.styleHasBibliography && state.bibliography.meta) ?
@@ -604,12 +611,12 @@ const BibWebContainer = props => {
 	const getCopyData = useCallback(async (format, itemsCSL) => {
 		itemsCSL = itemsCSL || bib.current.itemsCSL;
 		const { bibliographyItems, bibliographyMeta } = await getOneTimeBibliographyOrFallback(
-			itemsCSL, state.xml, state.styleHasBibliography, useLegacy.current, { format, skipErrorChecking: true }
+			itemsCSL, currentStyle, useLegacy.current, { format, skipErrorChecking: true }
 		);
 
 		if(bibliographyItems) {
 			const copyData = format === 'html' ?
-				state.styleHasBibliography ?
+				currentStyle.styleHasBibliography ?
 					formatBib(bibliographyItems, bibliographyMeta) :
 					formatFallback(bibliographyItems) :
 				bibliographyItems.map(i => i.value).join('\n');
@@ -618,7 +625,7 @@ const BibWebContainer = props => {
 		}
 
 		return '';
-	}, [state.xml, state.styleHasBibliography]);
+	}, [currentStyle]);
 
 	const handleDownloadFile = useCallback(async format => {
 		var fileContents, separator, bibStyle, preamble = '';
@@ -639,7 +646,7 @@ const BibWebContainer = props => {
 			}
 		} else {
 			const { bibliographyItems, bibliographyMeta } = await getOneTimeBibliographyOrFallback(
-				bib.current.itemsCSL, state.xml, state.styleHasBibliography, useLegacy.current, { format, skipErrorChecking: true }
+				bib.current.itemsCSL, currentStyle, useLegacy.current, { format, skipErrorChecking: true }
 			);
 
 			if(format === 'rtf') {
@@ -663,7 +670,7 @@ const BibWebContainer = props => {
 			const blob = new Blob([fileContents], { type: exportFormats[format].mime });
 			saveAs(blob, fileName);
 		}
-	}, [handleError, state.xml, state.styleHasBibliography]);
+	}, [currentStyle, handleError]);
 
 	const handleCitationStyleChanged = useCallback(async newCitationStyle => {
 		dispatch({ type: CLEAR_ALL_MESSAGES });
@@ -742,11 +749,10 @@ const BibWebContainer = props => {
 	const handleConfirmAddConfirm = useCallback(async (useIncomingStyle) => {
 		addItem(itemToConfirm.item);
 
-		const { xml, styleHasBibliography } = useIncomingStyle ? state.incomingStyle : state;
 		setItemUnderReview({
 			item: itemToConfirm.item,
 			...(await getOneTimeBibliographyOrFallback(
-				getItemsCSL([itemToConfirm.item]), xml, styleHasBibliography, useLegacy.current
+				getItemsCSL([itemToConfirm.item]), useIncomingStyle ? state.incomingStyle : currentStyle, useLegacy.current
 			))
 		});
 		setActiveDialog(null);
@@ -755,7 +761,7 @@ const BibWebContainer = props => {
 		if (useIncomingStyle) {
 			fetchAndSelectStyle(dispatch, state.incomingStyle.name, { store: true });
 		}
-	}, [addItem, itemToConfirm, state]);
+	}, [addItem, currentStyle, itemToConfirm, state]);
 
 	const handleDeleteEntry = useCallback((itemId) => {
 		const index = bib.current.itemsRaw.findIndex(item => item.key == itemId);
@@ -1107,7 +1113,7 @@ const BibWebContainer = props => {
 
 	const processTranslation = useCallback(async () => {
 		const { shouldUseIncomingStyle, shouldConfirm, translationResponse, isUrl } = state.translation;
-		const { xml, styleHasBibliography } = shouldUseIncomingStyle ? state.incomingStyle : state;
+		const targetStyle = shouldUseIncomingStyle ? state.incomingStyle : currentStyle;
 
 		switch (translationResponse.result) {
 			case MULTIPLE:
@@ -1123,7 +1129,7 @@ const BibWebContainer = props => {
 					const multipleItems = {
 						items: rootItems,
 						...(await getOneTimeBibliographyOrFallback(
-							getItemsCSL(rootItems), state.xml, state.styleHasBibliography, useLegacy.current
+							getItemsCSL(rootItems), currentStyle, useLegacy.current
 						))
 					};
 
@@ -1139,12 +1145,12 @@ const BibWebContainer = props => {
 						item: translationResponse.items[0]
 					};
 					itemToConfirm.inCurrentStyle = await getOneTimeBibliographyOrFallback(
-						getItemsCSL([translationResponse.items[0]]), state.xml, state.styleHasBibliography, useLegacy.current
+						getItemsCSL([translationResponse.items[0]]), currentStyle, useLegacy.current
 					)
 
 					if (state.incomingStyle.name !== state.selected && state.incomingStyle.xml) {
 						itemToConfirm.inIncomingStyle = await getOneTimeBibliographyOrFallback(
-							getItemsCSL([translationResponse.items[0]]), state.incomingStyle.xml, state.incomingStyle.styleHasBibliography, useLegacy.current
+							getItemsCSL([translationResponse.items[0]]), state.incomingStyle, useLegacy.current
 						)
 					}
 
@@ -1162,7 +1168,7 @@ const BibWebContainer = props => {
 				setItemUnderReview({
 					item: translationResponse.items[0],
 					...(await getOneTimeBibliographyOrFallback(
-						getItemsCSL([translationResponse.items[0]]), xml, styleHasBibliography, useLegacy.current
+						getItemsCSL([translationResponse.items[0]]), targetStyle, useLegacy.current
 					))
 				});
 
@@ -1192,7 +1198,7 @@ const BibWebContainer = props => {
 				setIsTranslating(false);
 				break;
 		}
-	}, [addItem, handleError, state]);
+	}, [addItem, currentStyle, handleError, state]);
 
 	const handleTranslationCancel = useCallback(() => {
 		if(abortController.current) {
