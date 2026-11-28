@@ -1325,11 +1325,12 @@ const BibWebContainer = props => {
 			window.history.replaceState(null, null, '/');
 			setIsQueryHandled(true);
 			const shouldConfirm = state.bibliography.items.length > 0;
+			const shouldSwitchStyle = !shouldConfirm && !!state.incomingStyle.xml;
 			(async () => {
-				if(!shouldConfirm) {
+				if(shouldSwitchStyle) {
 					await fetchAndSelectStyle(dispatch, state.incomingStyle.name, { isConfirmed: true, store: true });
 				}
-				await handleTranslateIdentifier(identifier, null, shouldConfirm, false, !shouldConfirm);
+				await handleTranslateIdentifier(identifier, null, shouldConfirm, false, shouldSwitchStyle);
 			})();
 		}
 	}, [handleTranslateIdentifier, identifier, state.isCiteprocReady, isDataReady, isStyleReady, isQueryHandled, isIncomingStyleReady, state.bibliography, state.incomingStyle]);

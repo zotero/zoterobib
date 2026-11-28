@@ -240,6 +240,41 @@ describe('Import', () => {
 		expect(screen.getByRole('combobox', { name: "Citation Style", expanded: false })).toHaveTextContent(/Nature/);
 	});
 
+	describe('Adds to an empty bibliography in the current style', () => {
+		let undefinedStyleRequest;
+
+		beforeEach(() => {
+			localStorage.removeItem('zotero-bib-items');
+			undefinedStyleRequest = jest.fn();
+			server.use(
+				http.get('https://www.zotero.org/styles/undefined', () => {
+					undefinedStyleRequest();
+					return new HttpResponse('Not found', { status: 404 });
+				}),
+				http.get('https://www.zotero.org/styles/non-existent-style', () => {
+					return new HttpResponse('Not found', { status: 404 });
+				})
+			);
+		});
+
+		test.each([
+			['no style is given', 'http://localhost/import?q=1234'],
+			['the incoming style is the current style', 'http://localhost/import?q=1234&style=modern-language-association'],
+			['the incoming style cannot be fetched', 'http://localhost/import?q=1234&style=non-existent-style'],
+		])('when %s', async (_, url) => {
+			window.jsdom.reconfigure({ url });
+			renderWithProviders(<Container />);
+			await waitFor(() => expect(getByText(
+				screen.getByRole('region', { name: 'New item…' }), /The Complete Golden Retriever Handbook/
+			)).toBeInTheDocument(), { timeout: 3000 });
+			expect(queryByText(screen.getByRole('region', { name: 'New item…' }), /1\./)).not.toBeInTheDocument();
+			const bibliography = screen.getByRole("list", { name: "Bibliography" });
+			expect(getAllByRole(bibliography, 'listitem')).toHaveLength(1);
+			expect(screen.getByRole('combobox', { name: "Citation Style", expanded: false })).toHaveTextContent(/MLA Handbook 9th edition \(in-text citations\)/);
+			expect(undefinedStyleRequest).not.toHaveBeenCalled();
+		});
+	});
+
 	test('Confirmation dialog works with a style that have very long names and empty titleShort', async () => {
 		window.jsdom.reconfigure({ url: 'http://localhost/import?q=1234&style=the-journals-of-gerontology-series-a' });
 		const user = userEvent.setup();
