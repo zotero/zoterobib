@@ -58,7 +58,16 @@ const REJECT_FETCH_INCOMING_STYLE = 'REJECT_FETCH_INCOMING_STYLE';
 const TRANSLATION_RECEIVED = 'TRANSLATION_RECEIVED';
 const TRANSLATION_PROCESSED = 'TRANSLATION_PROCESSED';
 
-const fetchAndSelectStyle = async (dispatch, styleName, opts = {}) => {
+const getDefaultStyle = () => coreCitationStyles.find(cs => cs.isDefault);
+
+const getStoredCitationStyleName = () => localStorage.getItem('zotero-bib-citation-style') || getDefaultStyle().name;
+
+const postErrorMessage = (dispatch, message) => dispatch({
+	type: POST_MESSAGE,
+	message: { id: getNextMessageId(), kind: 'ERROR', message },
+});
+
+const fetchAndSelectStyleSilently = async (dispatch, styleName, opts = {}) => {
 	dispatch({ type: REQUEST_FETCH_STYLE, styleName });
 	try {
 		const styleData = await fetchAndParseIndependentStyle(styleName);
@@ -68,9 +77,34 @@ const fetchAndSelectStyle = async (dispatch, styleName, opts = {}) => {
 		dispatch({
 			type: RECEIVE_FETCH_STYLE, ...styleData, ...opts
 		});
+		return true;
 	} catch (error) {
+		console.error(error);
 		dispatch({ type: ERROR_FETCH_STYLE, styleName, error });
+		return false;
 	}
+}
+
+const fetchAndSelectStyle = async (dispatch, styleName, opts) => {
+	const isSelected = await fetchAndSelectStyleSilently(dispatch, styleName, opts);
+	if(!isSelected) {
+		postErrorMessage(dispatch, 'Failed to load the citation style.');
+	}
+	return isSelected;
+}
+
+const fetchAndSelectStyleOrDefault = async (dispatch, styleName, opts = {}) => {
+	const defaultStyle = getDefaultStyle();
+	if(await fetchAndSelectStyleSilently(dispatch, styleName, { isConfirmed: true })) {
+		return true;
+	}
+	const isFallbackSelected = styleName !== defaultStyle.name &&
+		await fetchAndSelectStyleSilently(dispatch, defaultStyle.name, { isConfirmed: true, ...opts });
+	postErrorMessage(dispatch, isFallbackSelected ?
+		`Failed to load the citation style. Showing ${defaultStyle.title} instead.` :
+		'Failed to load the citation style.'
+	);
+	return false;
 }
 
 const maybeFetchIncomingStyle = async (dispatch, styleName, isSameAsCurrent) => {
@@ -585,37 +619,51 @@ const BibWebContainer = props => {
 		}
 	}, []);
 
+	const switchToLocalBibliography = useCallback(() => {
+		isHydrated.current = false;
+		window.history.pushState(null, null, '/');
+		setTitle(localStorage.getItem('zotero-bib-title') || '');
+		fetchAndSelectStyleOrDefault(dispatch, getStoredCitationStyleName(), { store: true });
+		setIsDataReady(true);
+	}, []);
+
 	const fetchRemoteBibliography = useCallback(async () => {
+		let remoteData;
 		try {
-			const remoteData = await fetchFromPermalink(`${config.storeURL}/${remoteId}`);
-			if(remoteData && 'items' in remoteData) {
-				if(remoteData.citationStyle) {
-					if (remoteData.citationStyle in renamedStyles) {
-						console.warn(`Using renamed citation style ${remoteData.citationStyle} to ${renamedStyles[remoteData.citationStyle]}`);
-						remoteData.citationStyle = renamedStyles[remoteData.citationStyle];
-					}
-					await fetchAndSelectStyle(dispatch, remoteData.citationStyle, { isConfirmed: true });
-
-					var citationStyleMeta = citationStyles.find(cs => cs.name === remoteData.citationStyle);
-					if(!citationStyleMeta) {
-						await installCitationStyle(remoteData.citationStyle);
-					}
-				}
-
-				bib.current = new ZoteroBib({
-					...config,
-					initialItems: remoteData.items,
-					persist: false
-				});
-
-				setTitle(remoteData?.title ?? '');
-				setIsDataReady(true);
+			remoteData = await fetchFromPermalink(`${config.storeURL}/${remoteId}`);
+			if(!Array.isArray(remoteData?.items)) {
+				throw new Error('Response did not contain items');
 			}
 		} catch(e) {
-			window.history.pushState(null, null, '/');
 			handleError('Failed to load citations by id', e);
+			switchToLocalBibliography();
+			return;
 		}
-	}, [citationStyles, config, handleError, installCitationStyle, remoteId]);
+
+		if(remoteData.citationStyle) {
+			if (remoteData.citationStyle in renamedStyles) {
+				console.warn(`Using renamed citation style ${remoteData.citationStyle} to ${renamedStyles[remoteData.citationStyle]}`);
+				remoteData.citationStyle = renamedStyles[remoteData.citationStyle];
+			}
+			const isSelected = await fetchAndSelectStyleOrDefault(dispatch, remoteData.citationStyle);
+			if(isSelected && !citationStyles.some(cs => cs.name === remoteData.citationStyle)) {
+				try {
+					await installCitationStyle(remoteData.citationStyle);
+				} catch(e) {
+					console.error(e);
+				}
+			}
+		}
+
+		bib.current = new ZoteroBib({
+			...config,
+			initialItems: remoteData.items,
+			persist: false
+		});
+
+		setTitle(remoteData.title ?? '');
+		setIsDataReady(true);
+	}, [citationStyles, config, handleError, installCitationStyle, remoteId, switchToLocalBibliography]);
 
 	const getCopyData = useCallback(async (format, itemsCSL) => {
 		itemsCSL = itemsCSL || bib.current.itemsCSL;
@@ -696,8 +744,7 @@ const BibWebContainer = props => {
 				setIsStylesDataLoading(false);
 			}
 		} else {
-			fetchAndSelectStyle(dispatch, newCitationStyle);
-			localStorage.setItem('zotero-bib-citation-style', newCitationStyle);
+			fetchAndSelectStyle(dispatch, newCitationStyle, { store: true });
 		}
 	}, [config.stylesURL, handleError]);
 
@@ -1035,9 +1082,8 @@ const BibWebContainer = props => {
 		const newCitationStyles = getExpandedCitationStyles(citationStyles, newStyleMeta);
 		setCitationStyles(newCitationStyles);
 
-		fetchAndSelectStyle(dispatch, newStyleMeta.name);
+		fetchAndSelectStyle(dispatch, newStyleMeta.name, { store: true });
 		storeExtraCitationStyles(newCitationStyles);
-		localStorage.setItem('zotero-bib-citation-style', newStyleMeta.name);
 	}, [citationStyles]);
 
 	const handleStyleSwitchConfirm = useCallback(() => {
@@ -1052,8 +1098,7 @@ const BibWebContainer = props => {
 
 	const handleStyleSwitchCancel = useCallback(() => {
 		if(revertCitationStyle.current) {
-			fetchAndSelectStyle(dispatch, revertCitationStyle.current, { isConfirmed: true });
-			localStorage.setItem('zotero-bib-citation-style', revertCitationStyle.current);
+			fetchAndSelectStyle(dispatch, revertCitationStyle.current, { isConfirmed: true, store: true });
 		}
 		setActiveDialog(null);
 		revertCitationStyle.current = null;
@@ -1387,16 +1432,12 @@ const BibWebContainer = props => {
 		} else {
 			const prefilledIdentifier = params.get('q') || '';
 			const incomingCitationStyle = params.get('style') || '';
-			const localCitationStyle = localStorage.getItem('zotero-bib-citation-style') || coreCitationStyles.find(cs => cs.isDefault).name;
+			const localCitationStyle = getStoredCitationStyleName();
 
 			setIdentifier(prefilledIdentifier);
 			setIsDataReady(true);
 			configureZoteroSchema(dispatch, intl, config.apiAuthorityPart);
-			fetchAndSelectStyle(
-				dispatch,
-				localCitationStyle,
-				{ isConfirmed: true }
-			);
+			fetchAndSelectStyleOrDefault(dispatch, localCitationStyle, { store: true });
 			// for arrivals via /import we display incoming citation in current and incoming citation styles
 			if (!isQueryHandled && incomingCitationStyle) {
 				maybeFetchIncomingStyle(dispatch, incomingCitationStyle, incomingCitationStyle === localCitationStyle);

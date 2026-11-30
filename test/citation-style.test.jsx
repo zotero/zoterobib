@@ -97,6 +97,47 @@ describe('Editor', () => {
 		).toEqual('Bose, K. S., and R. H. Sarma. “Delineation of the Intimate Details of the Backbone Conformation of Pyridine Nucleotide Coenzymes in Aqueous Solution.” <i>Biochemical and Biophysical Research Communications</i> 66, no. 4 (October 1975): 1173–79. https://doi.org/10.1016/0006-291x(75)90482-9.');
 	});
 
+	test('Keeps the current style if the selected style fails to load', async () => {
+		server.use(
+			http.get('https://www.zotero.org/styles/chicago-shortened-notes-bibliography', () => {
+				return new HttpResponse('Service Unavailable', { status: 503 });
+			}),
+		);
+
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		await user.click(screen.getByRole('combobox', { name: "Citation Style" }));
+		const option = getByRole(screen.getByRole('listbox', { name: "Citation Style" }), 'option', { name: /Chicago Manual of Style 18th edition/ });
+		await user.click(option);
+
+		expect(await screen.findByRole('status', { name: 'Failed to load the citation style.' })).toBeInTheDocument();
+		expect(screen.getByRole('combobox', { name: "Citation Style", expanded: false }))
+			.toHaveTextContent(/MLA Handbook 9th edition \(in-text citations\)/);
+		expect(localStorage.getItem('zotero-bib-citation-style')).toBeNull();
+	});
+
+	test('Falls back to the default style if the stored style fails to load', async () => {
+		server.use(
+			http.get('https://www.zotero.org/styles/chicago-shortened-notes-bibliography', () => {
+				return new HttpResponse('Service Unavailable', { status: 503 });
+			}),
+		);
+		localStorage.setItem('zotero-bib-citation-style', 'chicago-shortened-notes-bibliography');
+
+		renderWithProviders(<Container />);
+		const bibliography = await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		expect(
+			getAllByRole(bibliography, 'listitem')[0].querySelector('.csl-entry-container').innerHTML
+		).toEqual('Bose, K. S., and R. H. Sarma. “Delineation of the Intimate Details of the Backbone Conformation of Pyridine Nucleotide Coenzymes in Aqueous Solution.” <i>Biochemical and Biophysical Research Communications</i>, vol. 66, no. 4, Oct. 1975, pp. 1173–79. <i>PubMed</i>, https://doi.org/10.1016/0006-291x(75)90482-9.');
+		expect(screen.getByRole('combobox', { name: "Citation Style" }))
+			.toHaveTextContent(/MLA Handbook 9th edition \(in-text citations\)/);
+		expect(screen.getByRole('status', {
+			name: 'Failed to load the citation style. Showing MLA Handbook 9th edition (in-text citations) instead.'
+		})).toBeInTheDocument();
+		expect(localStorage.getItem('zotero-bib-citation-style')).toBe('modern-language-association');
+	});
+
 	test('Supports installing new style', async () => {
 		server.use(
 			http.get('https://www.zotero.org/styles-files/styles.json', () => {
