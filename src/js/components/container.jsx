@@ -63,7 +63,7 @@ const fetchAndSelectStyle = async (dispatch, styleName, opts = {}) => {
 	try {
 		const styleData = await fetchAndParseIndependentStyle(styleName);
 		if(opts.store) {
-			localStorage.setItem('zotero-bib-citation-style', styleData.citationStyleName ?? styleName);
+			localStorage.setItem('zotero-bib-citation-style', styleName);
 		}
 		dispatch({
 			type: RECEIVE_FETCH_STYLE, ...styleData, ...opts
@@ -142,7 +142,7 @@ const reducer = (state, action) => {
 					localeOverride: action.styleProps.parentStyleName ? action.styleProps.defaultLocale : null,
 					...pick(
 						action.styleProps,
-						['styleHasBibliography', 'isNumericStyle', 'isNoteStyle', 'isSortedStyle', 'isUppercaseSubtitlesStyle', 'isSentenceCaseStyle', 'title', 'titleShort', 'id']
+						['styleHasBibliography', 'isNumericStyle', 'isNoteStyle', 'isSortedStyle', 'isUppercaseSubtitlesStyle', 'isSentenceCaseStyle', 'title', 'titleShort']
 					)
 				}
 			};
@@ -166,7 +166,7 @@ const reducer = (state, action) => {
 				},
 				isFetching: false,
 				bibliographyNeedsRebuild: true,
-				selected: action.styleName, // in case of dependant style, this is the name of the parent style
+				selected: action.styleName,
 				xml: action.parentStyleXml ?? action.styleXml,
 				isDependent: !!action.styleProps.parentStyleName,
 				isConfirmed: typeof(action.isConfirmed) === 'boolean' ? action.isConfirmed : !action.styleProps.isSentenceCaseStyle,
