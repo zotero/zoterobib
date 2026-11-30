@@ -27,7 +27,7 @@ const getFieldsAndItems = (item, itemTypeFields, itemTypeOptions, baseMappings) 
 	}
 
 	const titleField = item.itemType in baseMappings && baseMappings[item.itemType]['title'] || 'title';
-	let fields = [
+	const fields = [
 			{ field: 'itemType', localized: 'Item Type' },
 			itemTypeFields.find(itf => itf.field === titleField),
 			{ field: 'creators', localized: 'Creators' },
@@ -37,38 +37,15 @@ const getFieldsAndItems = (item, itemTypeFields, itemTypeOptions, baseMappings) 
 		.concat([
 			itemTypeFields.find(itf => itf.field === 'abstractNote'),
 			itemTypeFields.find(itf => itf.field === 'extra'),
-		]);
-
-	// Add Original Date field to book and bookSection #188
-	if(['book', 'bookSection'].includes(item.itemType)) {
-		let dateIndex = fields.findIndex(f => f.field === 'date');
-		fields.splice(dateIndex + 1, 0, { field: 'original-date', localized: 'Original Date' });
-		let matches = 'extra' in item && item.extra.match(/^original-date:\s*(.*?)$/);
-		if(matches) {
-			item['original-date'] = matches[1];
-			item.extra = item.extra.replace(/^original-date:\s*.*?$/, '');
-		}
-	}
-
-	// Add Publisher to webpage
-	if(['webpage'].includes(item.itemType)) {
-		let beforeIndex = fields.findIndex(f => f.field === 'websiteType');
-		fields.splice(beforeIndex + 1, 0, { field: 'publisher', localized: 'Publisher' });
-		let matches = 'extra' in item && item.extra.match(/^publisher:\s*(.*?)$/i);
-		if (matches) {
-			item['publisher'] = matches[1];
-			item.extra = item.extra.replace(/^publisher:\s*.*?$/, '');
-		}
-	}
-
-	fields = fields.map(f => ({
+		])
+		.map(f => ({
 			options: f.field === 'itemType' ? itemTypeOptions : null,
 			key: f.field,
 			label: f.localized,
 			readonly: noEditFields.includes(f.field),
 			processing: false,
 			value: f.field in item ? item[f.field] : null
-	}));
+		}));
 
 	return { item, fields };
 }
@@ -141,42 +118,6 @@ const Editor = props => {
 		editor.item[editor.item.itemType in baseMappings && baseMappings[editor.item.itemType]['title'] || 'title'] : '';
 
 	const handleItemUpdate = useCallback(async (fieldKey, newValue) => {
-		// Add Original Date field to book and bookSection #188
-		if(fieldKey === 'original-date') {
-			let extra = editor.item?.extra ?? '';
-			let matches = extra.match(/^original-date:\s*(.*?)$/);
-			if(matches) {
-				extra = extra.replace(/^original-date:\s*(.*?)$/, `original-date: ${newValue}`);
-			} else {
-				if(extra.length > 0) {
-					extra += `\noriginal-date: ${newValue}`;
-				} else {
-					extra = `original-date: ${newValue}`;
-				}
-			}
-			fieldKey = 'extra';
-			newValue = extra;
-		}
-
-		// Add Publisher to webpage
-		if((fieldKey === 'publisher') && editor.item.itemType === 'webpage') {
-			let extra = editor.item?.extra ?? '';
-			let matches = extra.match(/^publisher:\s*(.*?)$/);
-			if (matches) {
-				extra = extra.replace(/^publisher:\s*(.*?)$/, `publisher: ${newValue}`);
-			}
-			else {
-				if (extra.length > 0) {
-					extra += `\npublisher: ${newValue}`;
-				}
-				else {
-					extra = `publisher: ${newValue}`;
-				}
-			}
-			fieldKey = 'extra';
-			newValue = extra;
-		}
-
 		if (fieldKey === 'accessDate' || fieldKey === 'date' || fieldKey === baseMappings?.[editor.item.itemType]?.['date']) {
 			newValue = getZotero().Date.parseDescriptiveString(newValue);
 		}

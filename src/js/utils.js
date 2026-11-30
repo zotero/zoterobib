@@ -73,6 +73,45 @@ const validateItem = (item, itemTypeFields, itemTypeCreatorTypes) => {
 	}
 };
 
+// Extra lines that have a dedicated field for these item types in the schema
+// Only a small subset is supported, see #326
+const extraFieldsByItemType = {
+	book: { 'original-date': 'originalDate' },
+	bookSection: { 'original-date': 'originalDate' },
+	webpage: { 'publisher': 'publisher' },
+};
+
+// "Original Date", "originalDate" and "original_date" all become "original-date"
+const normaliseExtraKey = key => key
+	.trim()
+	.replace(/([a-z])([A-Z])/g, '$1-$2')
+	.toLowerCase()
+	.replace(/[\s_]/g, '-');
+
+// Moves the first non-empty line for each field out of Extra, unless the field already has a value
+const migrateExtraFields = item => {
+	const extraFields = extraFieldsByItemType[item?.itemType];
+	if (!extraFields || typeof item.extra !== 'string') {
+		return item;
+	}
+
+	const migrated = {};
+	const remainingLines = item.extra.split('\n').filter(line => {
+		const [, key, value = ''] = line.match(/^([a-z][a-z _-]*):(.*)$/i) ?? [];
+		const field = key && extraFields[normaliseExtraKey(key)];
+		if (!field || item[field] || field in migrated || !value.trim()) {
+			return true;
+		}
+		migrated[field] = value.trim();
+		return false;
+	});
+
+	if (Object.keys(migrated).length === 0) {
+		return item;
+	}
+	return { ...item, ...migrated, extra: remainingLines.join('\n') };
+};
+
 
 // TODO: implement retry
 const fetchFromPermalink = async url => {
@@ -400,6 +439,7 @@ export {
 	isDuplicate,
 	isLikeUrl,
 	isLikeZoteroItem,
+	migrateExtraFields,
 	parseIdentifier,
 	processMultipleChoiceItems,
 	processSentenceCaseAPAField,

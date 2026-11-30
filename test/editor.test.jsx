@@ -75,12 +75,12 @@ describe('Editor', () => {
 		const inputTypeCombo = screen.getByRole('combobox', { name: 'Item Type' });
 		expect(inputTypeCombo).toHaveTextContent('Book');
 		expect(getByRole(dialog, 'textbox', { name: 'ISBN' })).toBeInTheDocument();
-		expect(queryByRole(dialog, 'textbox', { name: 'DOI' })).not.toBeInTheDocument();
+		expect(queryByRole(dialog, 'textbox', { name: 'Publication' })).not.toBeInTheDocument();
 		await user.click(inputTypeCombo);
 		await user.selectOptions(screen.getByRole('listbox', { name: 'Item Type' }), 'Journal Article');
 		await waitFor(() => expect(inputTypeCombo).toHaveTextContent('Journal Article'));
 		expect(queryByRole(dialog, 'textbox', { name: 'ISBN' })).not.toBeInTheDocument();
-		expect(getByRole(dialog, 'textbox', { name: 'DOI' })).toBeInTheDocument();
+		expect(getByRole(dialog, 'textbox', { name: 'Publication' })).toBeInTheDocument();
 		const doneButton = screen.getByRole('button', { name: 'Done' });
 		user.click(doneButton);
 
@@ -368,5 +368,60 @@ describe('Editor', () => {
 		expect(errorEntries).toHaveLength(2);
 		expect(errorEntries[0]).toBe(errorEntries[1]);
 		expect(errorEntries[0]).toBe('<i>Untitled</i>');
+	});
+
+	const storeSingleItem = item => localStorage.setItem('zotero-bib-items', JSON.stringify([
+		{ key: 'ABCD2345', version: 0, title: 'Stored Title', creators: [], tags: [], ...item },
+	]));
+
+	const getStoredItem = () => JSON.parse(localStorage.getItem('zotero-bib-items'))[0];
+
+	test.each([
+		[
+			'moves a book\'s original date from Extra to its field',
+			{ itemType: 'book', extra: 'original-date: 1901' },
+			{ 'Original Date': '1901', 'Extra': '' },
+			{ originalDate: '1901', extra: '' },
+		],
+		[
+			'moves a web page\'s publisher from Extra to its field',
+			{ itemType: 'webpage', extra: 'note\nPublisher: ACME' },
+			{ 'Publisher': 'ACME', 'Extra': 'note' },
+			{ publisher: 'ACME', extra: 'note' },
+		],
+		[
+			'keeps a line in Extra if its field already has a value',
+			{ itemType: 'book', originalDate: '1900', extra: 'original-date: 1901' },
+			{ 'Original Date': '1900', 'Extra': 'original-date: 1901' },
+			{ originalDate: '1900', extra: 'original-date: 1901' },
+		],
+	])('It %s', async (_, item, expectedFields, expectedStoredItem) => {
+		storeSingleItem(item);
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		const { dialog } = await openFirstCitationInEditor(user);
+
+		for (const [name, value] of Object.entries(expectedFields)) {
+			const fields = getAllByRole(dialog, 'textbox', { name });
+			expect(fields).toHaveLength(1);
+			expect(fields[0]).toHaveValue(value);
+		}
+		expect(getStoredItem()).toMatchObject(expectedStoredItem);
+	});
+
+	test('Editing Extra keeps a book\'s original date', async () => {
+		storeSingleItem({ itemType: 'book', extra: 'original-date: 1901' });
+		renderWithProviders(<Container />);
+		const user = userEvent.setup();
+		const { dialog, firstCitation } = await openFirstCitationInEditor(user);
+		const extraField = getByRole(dialog, 'textbox', { name: 'Extra' });
+
+		await user.click(extraField);
+		await user.type(extraField, 'unrelated note');
+		await user.click(screen.getByRole('button', { name: 'Done' }));
+
+		await waitFor(() => expect(getStoredItem().extra).toBe('unrelated note'));
+		expect(getStoredItem().originalDate).toBe('1901');
+		await waitFor(() => expect(firstCitation).toHaveTextContent(/1901/));
 	});
 });

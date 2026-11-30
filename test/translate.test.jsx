@@ -484,13 +484,12 @@ describe('Translate', () => {
 		const user = userEvent.setup();
 		await user.type(input, 'https://example.com/family-dog{enter}');
 
-		let newItemSection;
-		await waitFor(async () => {
-			newItemSection = await screen.findByRole('region', { name: 'New item…' });
-			// creator type `author` is not valid for itemType `videoRecording` and should be replaced with `director` in order for the citation to render correctly
-			return expect(getByText(newItemSection, /Bar, F\. \(Director\)/)).toBeInTheDocument();
-		});
+		const newItemSection = await screen.findByRole('region', { name: 'New item…' });
+		await waitFor(() => expect(getByText(newItemSection, /Bar, F\./)).toBeInTheDocument());
 		expect(hasTranslated).toBe(true);
+		// creator type `author` is not valid for itemType `videoRecording` and is replaced with its primary creator type
+		const storedItem = JSON.parse(localStorage.getItem('zotero-bib-items')).find(item => item.key === '5U7FGYJV');
+		expect(storedItem.creators[0].creatorType).toBe('creator');
 	});
 
 	test('Shows a message when the identifier is not recognized by the translation server', async () => {

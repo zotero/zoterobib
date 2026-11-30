@@ -1,4 +1,4 @@
-import { isLikeZoteroItem } from './utils.js';
+import { isLikeZoteroItem, migrateExtraFields } from './utils.js';
 import { getZotero } from 'web-common/zotero';
 import { requestTranslation, MULTIPLE } from 'web-common/utils';
 
@@ -30,10 +30,11 @@ class ZoteroTranslationClient {
 				this.clearItems();
 			}
 			this.items = [...this.opts.initialItems, ...this.getItemsStorage()]
-				.filter(isLikeZoteroItem);
+				.filter(isLikeZoteroItem)
+				.map(migrateExtraFields);
 			this.setItemsStorage(this.items);
 		} else {
-			this.items = [...this.opts.initialItems].filter(isLikeZoteroItem);
+			this.items = [...this.opts.initialItems].filter(isLikeZoteroItem).map(migrateExtraFields);
 		}
 	}
 
@@ -50,14 +51,14 @@ class ZoteroTranslationClient {
 	}
 
 	reloadItems() {
-		this.items = this.getItemsStorage();
+		this.items = this.getItemsStorage().map(migrateExtraFields);
 	}
 
 	addItem(item) {
 		if(!isLikeZoteroItem(item)) {
 			throw new Error('Failed to add item');
 		}
-		this.items.push(item);
+		this.items.push(migrateExtraFields(item));
 		if(this.opts.persist) {
 			this.setItemsStorage(this.items);
 		}
