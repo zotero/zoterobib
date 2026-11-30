@@ -280,6 +280,30 @@ describe('Citations', () => {
 		expect(link).toHaveAttribute('href', 'http://localhost/d3b2fbdeadff4a00aecd048451a962b9');
 	});
 
+	test('Picks up a title renamed in another tab when creating a link', async () => {
+		let uploadedTitle;
+		server.use(
+			http.post('http://localhost/store', async ({ request }) => {
+				uploadedTitle = (await request.json()).title;
+				return HttpResponse.json({ "key": "d3b2fbdeadff4a00aecd048451a962b9" });
+			}),
+		);
+		renderWithProviders(<Container />);
+		await screen.findByRole('list', { name: 'Bibliography' }, { timeout: 3000 });
+		const title = screen.getByRole('textbox', { name: 'Bibliography Title' });
+		expect(title).toHaveTextContent('hello world');
+
+		localStorage.setItem('zotero-bib-title', 'renamed elsewhere');
+		document.dispatchEvent(new Event('visibilitychange'));
+		await waitFor(() => expect(title).toHaveTextContent('renamed elsewhere'));
+
+		const user = userEvent.setup();
+		const section = screen.getByRole('region', { name: "Link to this version" });
+		await user.click(getByRole(section, 'button', { name: 'Create' }));
+		await findByRole(section, 'link', { name: 'View' });
+		expect(uploadedTitle).toBe('renamed elsewhere');
+	});
+
 	test('Renders entries as citations if style does not support bibliography', async () => {
 		localStorage.setItem('zotero-bib-citation-style', 'chicago-notes');
 		renderWithProviders(<Container />);

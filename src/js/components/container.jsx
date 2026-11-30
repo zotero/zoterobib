@@ -1281,6 +1281,7 @@ const BibWebContainer = props => {
 	const handleVisibilityChange = useCallback(() => {
 		if(!isReadOnly && document.visibilityState === 'visible') {
 			const storageCitationStyle = localStorage.getItem('zotero-bib-citation-style');
+			setTitle(localStorage.getItem('zotero-bib-title') || '');
 			setCitationStyles(getStoredCitationStyles());
 			bib.current.reloadItems();
 			citeproc.current.resetReferences(bib.current.itemsCSL);
