@@ -18,6 +18,7 @@ const BUILD_TASKS = [
 	{ label: 'SCSS', cmd: 'bash', args: ['-c', "for f in src/scss/*.scss; do sass --no-source-map $f build/static/`basename $f .scss`.css; done"], env: { NODE_ENV } },
 	{ label: 'HTML', cmd: 'node', args: ['scripts/build-html.cjs'], env: { NODE_ENV } },
 	{ label: 'Static', cmd: 'bash', args: ['-c', 'mkdir -p build/static && rsync -vazL src/static/* build/static/'], env: { NODE_ENV } },
+	{ label: 'Locales', cmd: 'npm', args: ['run', 'build:locales'] },
 ];
 
 async function main() {

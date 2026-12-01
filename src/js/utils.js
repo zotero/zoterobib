@@ -3,6 +3,7 @@ import { CiteprocWrapper } from 'web-common/cite';
 
 import ZoteroBib from './zotero-translation-client';
 import supportedLocales from '../../data/supported-locales.json';
+import primaryDialects from '../../data/primary-dialects.json';
 
 
 const safeDecodeURIComponent = str => {
@@ -150,6 +151,7 @@ const getOneTimeBibliographyOrFallback = async (itemsCSL, { xml, styleHasBibliog
 		format: 'html',
 		formatOptions: { linkAnchors: false },
 		localeOverride,
+		primaryDialects,
 		supportedLocales,
 		useCiteprocJS: useLegacy,
 		...opts

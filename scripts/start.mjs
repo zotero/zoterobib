@@ -9,6 +9,7 @@ const PORT = process.env.PORT ?? 8001;
 const PREPARE_TASKS = [
 	{ label: 'Citeproc', cmd: 'npm', args: ['run', 'build:fetch-citeproc'] },
 	{ label: 'Locale', cmd: 'npm', args: ['run', 'build:collect-locale'] },
+	{ label: 'Locales', cmd: 'npm', args: ['run', 'build:locales'] },
 	{ label: 'Styles JSON', cmd: 'npm', args: ['run', 'build:styles-json'] },
 ];
 

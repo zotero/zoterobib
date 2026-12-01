@@ -21,6 +21,7 @@ import ZoteroBib from '../zotero-translation-client.js';
 import ZBib from './zbib';
 import { useUserTypeDetector } from '../hooks';
 import supportedLocales from '../../../data/supported-locales.json';
+import primaryDialects from '../../../data/primary-dialects.json';
 import renamedStyles from '../../../data/renamed-styles.json';
 
 
@@ -414,6 +415,7 @@ const BibWebContainer = props => {
 			format: 'html',
 			formatOptions: { linkAnchors: isReadOnly },
 			localeOverride: state.localeOverride,
+			primaryDialects,
 			supportedLocales,
 			skipErrorChecking: isReadOnly,
 			useCiteprocJS: useLegacy.current,
