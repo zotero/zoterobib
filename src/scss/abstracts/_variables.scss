@@ -1,5 +1,7 @@
 @use "sass:color";
+
 @forward "../../../modules/web-common/scss/abstracts/defaults";
+
 @use "../../../modules/web-common/scss/abstracts/defaults" as *;
 
 $red: #e42535;

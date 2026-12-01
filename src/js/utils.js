@@ -35,11 +35,11 @@ const validateUrl = url => {
 	try {
 		url = new URL(url);
 		return url.toString();
-	} catch (e) { // eslint-disable-line no-unused-vars
+	} catch {
 		try {
 			url = new URL(`http://${url}`);
 			return url.toString();
-		} catch (e) { // eslint-disable-line no-unused-vars
+		} catch {
 			return false;
 		}
 	}
@@ -50,7 +50,7 @@ const retrieveStylesData = async url => {
 		const response = await fetch(url);
 		if (!response.ok) { throw new Error(); }
 		return await response.json();
-	} catch (_) { // eslint-disable-line no-unused-vars
+	} catch {
 		throw new Error('Failed to load styles data');
 	}
 };
